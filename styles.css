@@ -146,6 +146,25 @@ button {
   color: var(--white);
 }
 
+/* ----- Skip to Content ----- */
+.skip-to-content {
+  position: absolute;
+  top: -100%;
+  left: var(--space-md);
+  background: var(--electric-blue);
+  color: var(--white);
+  padding: var(--space-sm) var(--space-lg);
+  border-radius: var(--radius-md);
+  font-size: var(--text-sm);
+  font-weight: var(--font-semibold);
+  z-index: 100001;
+  transition: top var(--transition-fast);
+}
+
+.skip-to-content:focus {
+  top: var(--space-md);
+}
+
 /* ----- Noise Texture Overlay ----- */
 body::before {
   content: '';
@@ -613,6 +632,7 @@ body::before {
   position: absolute;
   inset: 0;
   z-index: 1;
+  pointer-events: none;
 }
 
 /* ----- Portfolio Section ----- */
@@ -645,6 +665,10 @@ body::before {
   transform: scale(1.05);
 }
 
+.portfolio-item:focus-within .portfolio-visual {
+  transform: scale(1.05);
+}
+
 .portfolio-info {
   position: absolute;
   inset: 0;
@@ -659,6 +683,11 @@ body::before {
 }
 
 .portfolio-item:hover .portfolio-info {
+  transform: translateY(0);
+  opacity: 1;
+}
+
+.portfolio-item:focus-within .portfolio-info {
   transform: translateY(0);
   opacity: 1;
 }
@@ -1007,6 +1036,33 @@ body::before {
 .contact-form textarea {
   resize: vertical;
   min-height: 8rem;
+}
+
+.contact-form input.error,
+.contact-form select.error,
+.contact-form textarea.error,
+.contact-form input[aria-invalid="true"],
+.contact-form select[aria-invalid="true"],
+.contact-form textarea[aria-invalid="true"] {
+  border-color: #ef4444;
+  box-shadow: 0 0 0 0.1875rem rgba(239, 68, 68, 0.2);
+}
+
+.field-error {
+  font-size: var(--text-xs);
+  color: #ef4444;
+  margin-top: var(--space-xs);
+}
+
+.form-status {
+  text-align: center;
+  padding: var(--space-lg);
+}
+
+.form-success-message {
+  color: var(--electric-blue);
+  font-size: var(--text-lg);
+  font-weight: var(--font-semibold);
 }
 
 .btn-submit {

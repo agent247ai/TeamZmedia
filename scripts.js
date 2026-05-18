@@ -30,14 +30,32 @@ document.addEventListener('DOMContentLoaded', () => {
   const loadingScreen = document.getElementById('loading-screen');
 
   if (loadingScreen) {
+    let loadingDismissed = false;
+
     const dismissLoading = () => {
+      if (loadingDismissed) return;
+      loadingDismissed = true;
       loadingScreen.classList.add('fade-out');
       setTimeout(() => {
         loadingScreen.style.display = 'none';
       }, 600);
     };
 
-    setTimeout(dismissLoading, 1500);
+    // Dismiss on window load (actual asset loading)
+    window.addEventListener('load', dismissLoading);
+
+    // Fallback: dismiss after 3s in case load event already fired
+    setTimeout(dismissLoading, 3000);
+
+    // Allow click to dismiss
+    loadingScreen.addEventListener('click', dismissLoading);
+
+    // Allow Escape to dismiss
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && !loadingDismissed) {
+        dismissLoading();
+      }
+    });
   }
 
   // ----- Custom Cursor -----
@@ -127,14 +145,51 @@ document.addEventListener('DOMContentLoaded', () => {
         navLinks.classList.remove('active');
         mobileToggle.classList.remove('active');
         document.body.style.overflow = '';
+        mobileToggle.focus();
       } else {
         navLinks.classList.add('active');
         mobileToggle.classList.add('active');
         document.body.style.overflow = 'hidden';
+        // Move focus into the nav
+        const firstLink = navLinks.querySelector('a');
+        if (firstLink) firstLink.focus();
       }
     };
 
     mobileToggle.addEventListener('click', toggleMenu);
+
+    // Close menu on Escape key
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && navLinks.classList.contains('active')) {
+        navLinks.classList.remove('active');
+        mobileToggle.classList.remove('active');
+        document.body.style.overflow = '';
+        mobileToggle.focus();
+      }
+    });
+
+    // Focus trap within mobile nav when open
+    navLinks.addEventListener('keydown', (e) => {
+      if (e.key !== 'Tab' || !navLinks.classList.contains('active')) return;
+
+      const focusableElements = navLinks.querySelectorAll('a, button, [tabindex]:not([tabindex="-1"])');
+      if (focusableElements.length === 0) return;
+
+      const firstEl = focusableElements[0];
+      const lastEl = focusableElements[focusableElements.length - 1];
+
+      if (e.shiftKey) {
+        if (document.activeElement === firstEl) {
+          e.preventDefault();
+          lastEl.focus();
+        }
+      } else {
+        if (document.activeElement === lastEl) {
+          e.preventDefault();
+          firstEl.focus();
+        }
+      }
+    });
 
     // Close menu on link click
     const navAnchors = navLinks.querySelectorAll('a');
@@ -212,11 +267,12 @@ document.addEventListener('DOMContentLoaded', () => {
         const x = e.clientX - rect.left - rect.width / 2;
         const y = e.clientY - rect.top - rect.height / 2;
 
-        btn.style.transform = `translate(${x * 0.15}px, ${y * 0.15}px)`;
+        btn.style.translate = `${x * 0.15}px ${y * 0.15}px`;
       });
 
       btn.addEventListener('mouseleave', () => {
-        btn.style.transform = '';
+        btn.style.translate = '';
+        btn.style.scale = '';
       });
     });
   }
@@ -286,19 +342,30 @@ document.addEventListener('DOMContentLoaded', () => {
   const contactForm = document.getElementById('contact-form');
 
   if (contactForm) {
+    const formStatus = document.getElementById('form-status');
+
     contactForm.addEventListener('submit', (e) => {
       e.preventDefault();
+
+      // Clear previous errors
+      const existingErrors = contactForm.querySelectorAll('.field-error');
+      existingErrors.forEach((el) => el.remove());
 
       // Validate required fields
       const requiredFields = contactForm.querySelectorAll('[required]');
       let isValid = true;
 
       requiredFields.forEach((field) => {
+        // Remove previous error state
+        field.classList.remove('error');
+        field.removeAttribute('aria-invalid');
+        field.removeAttribute('aria-describedby');
+
+        let errorMessage = '';
+
         if (!field.value.trim()) {
           isValid = false;
-          field.classList.add('error');
-        } else {
-          field.classList.remove('error');
+          errorMessage = 'This field is required.';
         }
 
         // Basic email validation
@@ -306,8 +373,23 @@ document.addEventListener('DOMContentLoaded', () => {
           const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
           if (!emailPattern.test(field.value.trim())) {
             isValid = false;
-            field.classList.add('error');
+            errorMessage = 'Please enter a valid email address.';
           }
+        }
+
+        if (errorMessage) {
+          field.classList.add('error');
+          field.setAttribute('aria-invalid', 'true');
+
+          const errorId = field.id + '-error';
+          field.setAttribute('aria-describedby', errorId);
+
+          const errorEl = document.createElement('span');
+          errorEl.className = 'field-error';
+          errorEl.id = errorId;
+          errorEl.setAttribute('role', 'alert');
+          errorEl.textContent = errorMessage;
+          field.parentElement.appendChild(errorEl);
         }
       });
 
@@ -316,19 +398,17 @@ document.addEventListener('DOMContentLoaded', () => {
       // Show success state
       contactForm.classList.add('success');
 
-      // Create success message
-      const successMessage = document.createElement('div');
-      successMessage.className = 'form-success-message';
-      successMessage.innerHTML = '<p>Thank you! We will be in touch soon.</p>';
-      successMessage.style.cssText = 'text-align:center;padding:2rem;color:var(--electric-blue);font-size:var(--text-lg);font-weight:600;';
-      contactForm.parentNode.insertBefore(successMessage, contactForm.nextSibling);
+      // Announce success via aria-live region
+      if (formStatus) {
+        formStatus.innerHTML = '<p class="form-success-message">Thank you! We will be in touch soon.</p>';
+      }
 
       // Reset after 3 seconds
       setTimeout(() => {
         contactForm.classList.remove('success');
         contactForm.reset();
-        if (successMessage.parentNode) {
-          successMessage.parentNode.removeChild(successMessage);
+        if (formStatus) {
+          formStatus.innerHTML = '';
         }
       }, 3000);
     });
@@ -403,15 +483,15 @@ document.addEventListener('DOMContentLoaded', () => {
 
   allButtons.forEach((btn) => {
     btn.addEventListener('mousedown', () => {
-      btn.style.transform = 'scale(0.95)';
+      btn.style.scale = '0.95';
     });
 
     btn.addEventListener('mouseup', () => {
-      btn.style.transform = '';
+      btn.style.scale = '';
     });
 
     btn.addEventListener('mouseleave', () => {
-      btn.style.transform = '';
+      btn.style.scale = '';
     });
   });
 
